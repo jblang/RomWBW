@@ -19,11 +19,11 @@
 ; FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 ; DEALINGS IN THE SOFTWARE.
 
-; CP/NET 1.2 SNIOS for z80ctrl DMA mailbox transport (port 0x0C)
+; CP/NET 1.2 SNIOS for z80ctrl unified DMA mailbox transport (port 0x07)
 ; Assemble with DRI RMAC and link with LINK -SNIOS[OS]=SNIOS
 
-dmaprt	equ	0ch		; z80ctrl BDOS/CP/NET DMA port
-dmamag	equ	0a5h		; magic reset value from port 0x0C
+dmaprt	equ	07h		; unified z80ctrl DMA port
+dmamag	equ	05ah		; magic reset value from port 0x07
 dmasnd	equ	0c0h		; CPNET_DMA_SEND command
 dmarcv	equ	0c1h		; CPNET_DMA_RECV command
 
