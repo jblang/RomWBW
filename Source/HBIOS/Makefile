@@ -173,13 +173,15 @@ DUO_%.netboot.mod: netboot-duo.mod
 %.hbios_env.sh: %.hbios_env.com
 	@$(ZXCC) $< >$@
 
-%.hbios_rom.bin: hbios.asm %.build.inc %.hbios_env.sh $(FONTS)
+Z8C_DMA_DRIVERS = z8cdsk.asm z8crtc.asm z8cser.asm
+
+%.hbios_rom.bin: hbios.asm %.build.inc %.hbios_env.sh $(FONTS) $(Z8C_DMA_DRIVERS)
 	@. ./$(*F).hbios_env.sh ; \
 	case $$CPUFAM in 2) CPU="hd64180";; 3) CPU="z280";; *) CPU="z80";; esac ; \
 	$(call BUILD_COMPONENT, -t $$CPU -dROMBOOT) ; \
 	srec_cat $@ -Binary -Crop 0 0x7FFF -Checksum_Negative_Big_Endian 0x7FFF 1 1 -o $@ -Binary
 
-%.hbios_app.bin: hbios.asm %.build.inc %.hbios_env.sh $(FONTS)
+%.hbios_app.bin: hbios.asm %.build.inc %.hbios_env.sh $(FONTS) $(Z8C_DMA_DRIVERS)
 	@. ./$(*F).hbios_env.sh ; \
 	case $$CPUFAM in 2) CPU="hd64180";; 3) CPU="z280";; *) CPU="z80";; esac ; \
 	$(call BUILD_COMPONENT, -t $$CPU -dAPPBOOT)

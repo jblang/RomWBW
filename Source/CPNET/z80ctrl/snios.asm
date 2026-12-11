@@ -23,7 +23,8 @@
 ; Assemble with DRI RMAC and link with LINK -SNIOS[OS]=SNIOS
 
 dmaprt	equ	07h		; unified z80ctrl DMA port
-dmamag	equ	05ah		; magic reset value from port 0x07
+dmamag	equ	0a5h		; fixed mailbox probe value
+dmamb	equ	0fef0h		; common RAM mailbox, packet pointer at +0
 dmasnd	equ	0c0h		; CPNET_DMA_SEND command
 dmarcv	equ	0c1h		; CPNET_DMA_RECV command
 
@@ -39,6 +40,7 @@ dmarcv	equ	0c1h		; CPNET_DMA_RECV command
 	jmp	ntwkbt		; +12h network cold/warm boot
 	jmp	ntwkdn		; +15h shut down network
 
+; NDOS3 uses this same table layout. mkndos3.py checks it when installing the driver.
 ; CP/NET configuration table (offset 0018h..0044h, 45 bytes)
 cfgtbl:
 netsts:	db	00h		; +00h network status byte (bit 4 active)
@@ -63,12 +65,14 @@ msgbuf:
 	db	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	db	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
+; Initialize the requester and return 00h for success or FFh for failure.
 ntwkin:
 	in	dmaprt
+	sta	dmasig		; Save the probe result for subsequent sends and receives
 	cpi	dmamag
 	jnz	initerr
 	mvi	a,0ffh
-	sta	nodeid
+	sta	nodeid		; Ask the server to assign the requester a node ID
 	xra	a
 	sta	netsts
 	lxi	h,msgbuf
@@ -88,7 +92,7 @@ ntwkin:
 	ora	a
 	rnz
 	lxi	b,msgbuf
-	call	rcvmsg
+	call	rcvmsg		; Receive the reply over the original request buffer
 	ora	a
 	rnz
 	lda	msgbuf+1	; assigned client ID from response DID
@@ -96,82 +100,89 @@ ntwkin:
 	mvi	a,10h		; bit 4 = network active
 	sta	netsts
 	xra	a
-	sta	cfgtbl+2bh
+	sta	cfgtbl+2bh	; Clear the list message length for the new session
 	ret
 initerr:
 	mvi	a,0ffh
 	ret
 
+; Return status in A. Reading acknowledges the send and receive error bits.
 ntwkst:
 	lda	netsts
 	mov	b,a
 	ani	0fch		; clear transient error bits 0-1
 	sta	netsts
-	mov	a,b
+	mov	a,b		; Return the status as it stood before acknowledgment
 	ret
 
+; Return HL pointing to the live configuration and drive mapping table.
 cnftbl:
 	lxi	h,cfgtbl
 	ret
 
+; Send the packet at BC. Preserve BC so the caller can reuse the buffer.
 sndmsg:
 	push	b
 	lda	nodeid
 	inx	b
 	inx	b
 	stax	b		; stamp MSG.SID = nodeid
-	pop	b
-	in	dmaprt
+	pop	b		; Recover the start of the header for DMA
+	lda	dmasig
 	cpi	dmamag
 	jnz	snderr
-	mov	a,c
-	out	dmaprt		; DMA addr low
-	mov	a,b
-	out	dmaprt		; DMA addr high
-	mvi	a,dmasnd	; CPNET_DMA_SEND
-	out	dmaprt
+	mvi	a,dmasnd
+	call	dmaexec
 	xra	a
 	ret
 snderr:
 	lda	netsts
-	ori	01h
+	ori	01h		; Latch a send error until the next status call
 	sta	netsts
 	call	ntwker
 	mvi	a,0ffh
 	ret
 
+; Receive into the buffer at BC. Return FFh if DMA supplies no packet.
 rcvmsg:
 	mvi	a,0ffh
 	stax	b		; sentinel: unchanged if server had no reply
-	in	dmaprt
+	lda	dmasig
 	cpi	dmamag
 	jnz	rcverr
-	mov	a,c
-	out	dmaprt		; DMA addr low
-	mov	a,b
-	out	dmaprt		; DMA addr high
-	mvi	a,dmarcv	; CPNET_DMA_RECV
-	out	dmaprt
-	ldax	b
+	mvi	a,dmarcv
+	call	dmaexec
+	ldax	b		; FMT is the first byte overwritten by a reply
 	cpi	0ffh
 	jz	rcverr
 	xra	a
 	ret
 rcverr:
 	lda	netsts
-	ori	02h
+	ori	02h		; Latch a receive error until the next status call
 	sta	netsts
 	call	ntwker
 	mvi	a,0ffh
 	ret
 
+; A = opcode, BC = packet address. Both z80ctrl ROMs run in polled
+; mode (INTMODE=0), so there is no interrupt handler using this mailbox.
+dmaexec:
+	db	0edh,043h	; LD (dmamb),BC
+	dw	dmamb
+	out	dmaprt		; The AVR transfers the packet before OUT returns
+	ret
+
+; The caller receives the error in A. This hook has no local recovery.
 ntwker:
 	ret
 
+; Cold and warm boot need no transport setup. Return success to NDOS.
 ntwkbt:
 	xra	a
 	ret
 
+; Send the shutdown request. The server releases the session without a reply.
 ntwkdn:
 	lxi	h,msgbuf
 	mvi	m,00h		; FMT = request
@@ -188,7 +199,9 @@ ntwkdn:
 	mvi	m,00h		; MSG[0] = 0
 	lxi	b,msgbuf
 	call	sndmsg
-	xra	a
+	xra	a		; Return success without issuing a receive
 	ret
+
+dmasig:	db	00h		; initial probe value, set by ntwkin
 
 	end
