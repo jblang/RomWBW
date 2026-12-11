@@ -70,7 +70,8 @@ CPNETDIR = $(DEST)/CPNET
 CPNET12_ARCHIVES = $(CPNETDIR)/cpn12z8c.lbr $(wildcard $(CPNETDIR)/cpn12*.lbr)
 CPNET3_ARCHIVES = $(CPNETDIR)/cpn3z8c.lbr $(wildcard $(CPNETDIR)/cpn3*.lbr)
 
-hd512_cpm22.img hd1k_cpm22.img: $(CPNET12_ARCHIVES)
+hd512_cpm22.img hd1k_cpm22.img: $(CPNET12_ARCHIVES) hd_cpm22.txt
+hd512_cpm3.img hd1k_cpm3.img: hd_cpm3.txt
 hd512_cpm3.img hd1k_cpm3.img hd512_z3plus.img hd1k_z3plus.img: $(CPNET3_ARCHIVES)
 
 #

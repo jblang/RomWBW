@@ -24,9 +24,8 @@
 
 dmaprt	equ	07h		; unified z80ctrl DMA port
 dmamag	equ	0a5h		; fixed mailbox probe value
-dmamb	equ	0fef0h		; common RAM mailbox, packet pointer at +0
-dmasnd	equ	0c0h		; CPNET_DMA_SEND command
-dmarcv	equ	0c1h		; CPNET_DMA_RECV command
+dmamb	equ	0fef0h		; 12-byte BDOS mailbox in common memory
+bdosc	equ	50h		; submit synchronous BDOS operation
 
 	cseg
 
@@ -54,7 +53,7 @@ nodeid:	db	0ffh		; +01h requester node ID
 	db	00h,00h,0ffh	; +27h..+29h list message header prefix
 	db	05h,00h,00h	; +2Ah..+2Ch FNC=5, SIZ=0, DATA=0 (cfgtbl+2Bh clear)
 
-; 128-byte scratch message buffer at offset 0045h (used by ntwkin/ntwkdn)
+; NDOS list buffer at offset 0045h. The pending disk reply lives separately.
 msgbuf:
 	db	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	db	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -65,143 +64,472 @@ msgbuf:
 	db	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	db	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
-; Initialize the requester and return 00h for success or FFh for failure.
-ntwkin:
-	in	dmaprt
-	sta	dmasig		; Save the probe result for subsequent sends and receives
-	cpi	dmamag
-	jnz	initerr
-	mvi	a,0ffh
-	sta	nodeid		; Ask the server to assign the requester a node ID
-	xra	a
-	sta	netsts
-	lxi	h,msgbuf
-	mvi	m,00h		; FMT = request
-	inx	h
-	mvi	m,00h		; DID = server 00h
-	inx	h
-	mvi	m,0ffh		; SID = default client
-	inx	h
-	mvi	m,0ffh		; FNC = NTWKIN
-	inx	h
-	mvi	m,00h		; SIZ = 0 (1 payload byte)
-	inx	h
-	mvi	m,00h		; MSG[0] = 0
-	lxi	b,msgbuf
-	call	sndmsg
-	ora	a
-	rnz
-	lxi	b,msgbuf
-	call	rcvmsg		; Receive the reply over the original request buffer
-	ora	a
-	rnz
-	lda	msgbuf+1	; assigned client ID from response DID
-	sta	nodeid
-	mvi	a,10h		; bit 4 = network active
-	sta	netsts
-	xra	a
-	sta	cfgtbl+2bh	; Clear the list message length for the new session
-	ret
-initerr:
-	mvi	a,0ffh
-	ret
 
-; Return status in A. Reading acknowledges the send and receive error bits.
+ntwkin:
+	xra	a
+	sta	netsts
+	sta	ready
+	in	dmaprt
+	cpi	dmamag
+	jnz	bad
+	mvi	a,0ffh
+	sta	dmamb
+	xra	a
+	sta	dmamb+7
+	mvi	a,bdosc
+	out	dmaprt
+	lda	dmamb+7
+	cpi	1
+	jnz	bad
+	call	reset
+	rnz
+	mvi	a,0feh
+	sta	nodeid
+	mvi	a,10h
+	sta	netsts
+	xra	a
+	ret
+bad:
+	mvi	a,0ffh
+	ret
 ntwkst:
 	lda	netsts
 	mov	b,a
-	ani	0fch		; clear transient error bits 0-1
+	ani	0fch
 	sta	netsts
-	mov	a,b		; Return the status as it stood before acknowledgment
+	mov	a,b
 	ret
-
-; Return HL pointing to the live configuration and drive mapping table.
 cnftbl:
 	lxi	h,cfgtbl
 	ret
-
-; Send the packet at BC. Preserve BC so the caller can reuse the buffer.
+; BC points to an NDOS header. SIZ counts payload bytes minus one.
 sndmsg:
 	push	b
-	lda	nodeid
-	inx	b
-	inx	b
-	stax	b		; stamp MSG.SID = nodeid
-	pop	b		; Recover the start of the header for DMA
-	lda	dmasig
-	cpi	dmamag
-	jnz	snderr
-	mvi	a,dmasnd
-	call	dmaexec
+	xra	a
+	sta	ready
+	lxi	h,5
+	dad	b
+	jc	fail
+	; Header and first data byte fit. Check the rest of the declared payload.
+	dcx	h
+	mov	e,m
+	mvi	d,0
+	inx	h
+	dad	d
+	jc	fail
+	mov	h,b
+	mov	l,c
+	mov	a,m
+	ora	a
+	jnz	fail
+	inx	h
+	mov	a,m
+	ora	a
+	jnz	fail
+	inx	h
+	mvi	m,0feh
+	inx	h
+	mov	a,m
+	sta	reply+3
+	sta	dmamb
+	inx	h
+	mov	a,m
+	sta	reqsiz
+	inx	h
+	shld	payptr
+	mov	a,m
+	sta	dmamb+1
+	sta	dmamb+2
+	sta	dmamb+3
+	xra	a
+	sta	dmamb+4
+	sta	reply+5
+	sta	reply+4
+	lda	reply+3
+	lxi	h,table
+scan:
+	cmp	m
+	inx	h
+	jz	found
+	inx	h
+	inx	h
+	mov	b,a
+	mov	a,m
+	ora	a
+	mov	a,b
+	jnz	scan
+	jmp	sent
+found:
+	mov	e,m
+	inx	h
+	mov	d,m
+	xchg
+	pchl
+fail:
+	pop	b
+	mvi	a,1
+latch:
+	lxi	h,netsts
+	ora	m
+	mov	m,a
+	jmp	bad
+; Extended errors use FFh and a reason byte. Ordinary EOF has no reason.
+doio:
+	mvi	a,1
+	sta	dmamb+8	; report I/O error if the bus request times out
+	lda	rovec
+	sta	dmamb+10
+	mvi	a,bdosc
+	out	dmaprt
+	lda	dmamb+8
+	ora	a
+	rz
+	sta	reply+6
+	mvi	a,0ffh
+	sta	reply+5
+	mvi	a,1
+	sta	reply+4
+	ora	a
+	ret
+; The returned FCB belongs to the pending reply. Writes can read the
+; record in place in the NDOS request, reads go directly into the reply.
+file:
+	lda	reqsiz
+	cpi	36
+	jc	short
+	lhld	payptr
+	inx	h
+	mov	a,m
+	dcr	a
+	sta	dmamb+2
+	lxi	d,reply+6
+	lxi	b,36
+	db	0edh,0b0h	; Z80 LDIR
+	lda	reply+3
+	cpi	102
+	jz	nodate
+	cpi	42
+	jz	ackfcb
+	cpi	43
+	jz	ackfcb
+	cpi	21
+	jz	wrdata
+	cpi	34
+	jz	wrdata
+	cpi	40
+	jz	wrdata
+	lxi	h,reply+42
+	jmp	dataok
+wrdata:
+	lda	reqsiz
+	cpi	164
+	jc	short
+dataok:
+	shld	dmamb+5
+	lxi	h,reply+6
+	shld	dmamb+3
+	call	doio
+	jnz	sent
+	lda	dmamb+7
+	sta	reply+5
+	lda	reply+3
+	cpi	19
+	jz	sent
+	cpi	23
+	jz	sent
+	cpi	30
+	jz	sent
+	cpi	20
+	jz	readsz
+	cpi	33
+	jnz	ackfcb
+readsz:
+	lda	reply+5
+	ora	a
+	jnz	ackfcb
+	mvi	a,164
+	jmp	szdone
+nodate:
+	lxi	h,reply+6+24
+	mvi	b,8
+nodt1:
+	mvi	m,0
+	inx	h
+	dcr	b
+	jnz	nodt1
+ackfcb:
+	mvi	a,36
+	jmp	szdone
+search:
+	lda	reqsiz
+	ora	a
+	jz	short
+	lda	reply+3
+	cpi	18
+	jz	srchok
+	lda	reqsiz
+	cpi	37
+	jc	short
+srchok:
+	lhld	payptr
+	inx	h
+	mov	a,m
+	sta	dmamb+1
+	inx	h
+	shld	dmamb+3
+	lxi	h,reply+6
+	shld	dmamb+5
+	call	doio
+	jnz	sent
+	lda	dmamb+7
+	sta	reply+5
+	lda	dmamb+9
+	jmp	szdone
+short:
+	mvi	a,9
+	sta	reply+6
+	mvi	a,0ffh
+	sta	reply+5
+	mvi	a,1
+	jmp	szdone
+setro:
+	mvi	a,14
+	sta	dmamb
+	call	doio
+	jnz	sent
+	lda	dmamb+3
+	mov	b,a
+	inr	b
+	mvi	a,80h
+robit:
+	rlc
+	dcr	b
+	jnz	robit
+	mov	b,a
+	lda	rovec
+	ora	b
+	sta	rovec
+	jmp	sent
+drive:
+	call	doio
+	jnz	sent
+	lda	dmamb+7
+	sta	reply+5
+	lda	dmamb
+	cpi	13
+	jnz	maskro
+	xra	a
+	jmp	savero
+maskro:
+	cpi	37
+	jnz	sent
+	lda	dmamb+3
+	cma
+	mov	b,a
+	lda	rovec
+	ana	b
+savero:
+	sta	rovec
+	jmp	sent
+vector:
+	call	doio
+	jnz	sent
+	lda	dmamb+7
+	sta	reply+5
+	xra	a
+	sta	reply+6
+	mvi	a,1
+	jmp	szdone
+clock:
+	lxi	h,reply+5
+	shld	dmamb+5
+	call	doio
+	jnz	sent
+	mvi	a,4
+	jmp	szdone
+geom:
+	mvi	a,14
+	sta	dmamb
+	call	doio
+	jnz	sent
+	lda	reply+3
+	cpi	101
+	jz	label
+	cpi	46
+	jz	space
+	cpi	31
+	jz	dpb
+	xra	a
+	sta	reply+6
+	lxi	h,reply+6
+	lxi	d,reply+7
+	lxi	b,126
+	db	0edh,0b0h	; Z80 LDIR
+	mvi	a,0f0h
+	sta	reply+5
+	mvi	a,127
+	jmp	szdone
+dpb:
+	lxi	h,dpbval
+	lxi	d,reply+5
+	lxi	b,16
+	db	0edh,0b0h	; Z80 LDIR
+	mvi	a,15
+	jmp	szdone
+space:
+	lxi	h,0ff00h
+	shld	reply+5
+	xra	a
+	sta	reply+7
+	mvi	a,2
+	jmp	szdone
+label:
+	mvi	a,1
+	sta	reply+5
+	jmp	sent
+srvstat:
+	lxi	h,reply+5
+	lxi	d,reply+6
+	mvi	m,0
+	lxi	b,22
+	db	0edh,0b0h	; Z80 LDIR
+	mvi	a,0ffh
+	sta	reply+5
+	mvi	a,1
+	sta	reply+8
+	mvi	a,22
+szdone:
+	sta	reply+4
+sent:
+	mvi	a,1
+	sta	ready
+	pop	b
 	xra	a
 	ret
-snderr:
-	lda	netsts
-	ori	01h		; Latch a send error until the next status call
-	sta	netsts
-	call	ntwker
-	mvi	a,0ffh
-	ret
-
-; Receive into the buffer at BC. Return FFh if DMA supplies no packet.
+dpbval:
+	db	40h,0,6,3fh,3,0ffh,3,0ffh,3,0f0h,0,0,0,0,0,0
+payptr: dw 0
+reqsiz: db 0
+; Known operations. Every other function receives a local success reply.
+table:
+	db	15
+	dw	file
+	db	16
+	dw	file
+	db	19
+	dw	file
+	db	20
+	dw	file
+	db	21
+	dw	file
+	db	22
+	dw	file
+	db	23
+	dw	file
+	db	30
+	dw	file
+	db	33
+	dw	file
+	db	34
+	dw	file
+	db	35
+	dw	file
+	db	36
+	dw	file
+	db	40
+	dw	file
+	db	42
+	dw	file
+	db	43
+	dw	file
+	db	102
+	dw	file
+	db	99
+	dw	file
+	db	17
+	dw	search
+	db	18
+	dw	search
+	db	13
+	dw	drive
+	db	14
+	dw	drive
+	db	28
+	dw	setro
+	db	37
+	dw	drive
+	db	39
+	dw	drive
+	db	48
+	dw	drive
+	db	98
+	dw	drive
+	db	24
+	dw	vector
+	db	29
+	dw	vector
+	db	27
+	dw	geom
+	db	31
+	dw	geom
+	db	46
+	dw	geom
+	db	101
+	dw	geom
+	db	105
+	dw	clock
+	db	71
+	dw	srvstat
+	db	0
 rcvmsg:
-	mvi	a,0ffh
-	stax	b		; sentinel: unchanged if server had no reply
-	lda	dmasig
-	cpi	dmamag
-	jnz	rcverr
-	mvi	a,dmarcv
-	call	dmaexec
-	ldax	b		; FMT is the first byte overwritten by a reply
-	cpi	0ffh
-	jz	rcverr
+	lda	ready
+	ora	a
+	jz	rcerr
+	xra	a
+	sta	ready
+	push	b
+	mov	d,b
+	mov	e,c
+	lda	reply+4
+	adi	6
+	mov	c,a
+	mvi	b,0
+	mov	h,d
+	mov	l,e
+	dcx	b
+	dad	b
+	jc	rcwrap
+	inx	b
+	lxi	h,reply
+	db	0edh,0b0h	; Z80 LDIR
+	pop	b
 	xra	a
 	ret
-rcverr:
-	lda	netsts
-	ori	02h		; Latch a receive error until the next status call
-	sta	netsts
-	call	ntwker
-	mvi	a,0ffh
-	ret
-
-; A = opcode, BC = packet address. Both z80ctrl ROMs run in polled
-; mode (INTMODE=0), so there is no interrupt handler using this mailbox.
-dmaexec:
-	db	0edh,043h	; LD (dmamb),BC
-	dw	dmamb
-	out	dmaprt		; The AVR transfers the packet before OUT returns
-	ret
-
-; The caller receives the error in A. This hook has no local recovery.
+rcwrap:
+	pop	b
+rcerr:
+	mvi	a,2
+	jmp	latch
 ntwker:
-	ret
-
-; Cold and warm boot need no transport setup. Return success to NDOS.
 ntwkbt:
 	xra	a
 	ret
-
-; Send the shutdown request. The server releases the session without a reply.
 ntwkdn:
-	lxi	h,msgbuf
-	mvi	m,00h		; FMT = request
-	inx	h
-	mvi	m,00h		; DID = server 00h
-	inx	h
-	lda	nodeid
-	mov	m,a		; SID = nodeid
-	inx	h
-	mvi	m,0feh		; FNC = NTWKDN
-	inx	h
-	mvi	m,00h		; SIZ = 0
-	inx	h
-	mvi	m,00h		; MSG[0] = 0
-	lxi	b,msgbuf
-	call	sndmsg
-	xra	a		; Return success without issuing a receive
+reset:
+	mvi	a,0ffh
+	sta	dmamb+7
+	mvi	a,13
+	sta	dmamb
+	mvi	a,bdosc
+	out	dmaprt
+	lda	dmamb+7
+	ora	a
+	rnz
+	sta	rovec
+	sta	ready
 	ret
-
-dmasig:	db	00h		; initial probe value, set by ntwkin
-
+rovec: db 0
+ready: db 0
+reply: db 1,0feh,0,0,0
+	ds	165
 	end
