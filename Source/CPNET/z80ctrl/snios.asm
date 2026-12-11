@@ -353,8 +353,6 @@ geom:
 	call	doio
 	jnz	sent
 	lda	reply+3
-	cpi	101
-	jz	label
 	cpi	46
 	jz	space
 	cpi	31
@@ -383,10 +381,6 @@ space:
 	sta	reply+7
 	mvi	a,2
 	jmp	szdone
-label:
-	mvi	a,1
-	sta	reply+5
-	jmp	sent
 srvstat:
 	lxi	h,reply+5
 	lxi	d,reply+6
@@ -475,7 +469,7 @@ table:
 	db	46
 	dw	geom
 	db	101
-	dw	geom
+	dw	drive
 	db	105
 	dw	clock
 	db	71
