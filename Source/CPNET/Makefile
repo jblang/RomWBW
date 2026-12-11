@@ -29,7 +29,7 @@ z80ctrl/cpm3/fatdrv.com: z80ctrl/ndos3.com z80ctrl/fatdrv.bin z80ctrl/mkfatdrv.p
 	mkdir -p $(@D)
 	python3 z80ctrl/mkfatdrv.py 3 $< z80ctrl/fatdrv.bin $@
 
-cpn12z8c.lbr: $(wildcard serial/cpnet12/*) z80ctrl/snios.spr z80ctrl/cpm2/fatdrv.com
+cpn12z8c.lbr: Makefile serial/cpnet12 $(wildcard serial/cpnet12/*) z80ctrl/snios.spr z80ctrl/cpm2/fatdrv.com
 	rm -f $@
 	$(ZXCC) NULU --O -cpn12z8c -\<30 --X
 	for f in `ls serial/cpnet12 | grep -v -E '^(snios\.spr|cpnboot\.com)$$'` ; \
@@ -39,7 +39,7 @@ cpn12z8c.lbr: $(wildcard serial/cpnet12/*) z80ctrl/snios.spr z80ctrl/cpm2/fatdrv
 	$(ZXCC) NULU --O -cpn12z8c --A z80ctrl/cpm2/fatdrv.com --X
 	$(ZXCC) NULU --O -cpn12z8c --A z80ctrl/snios.spr --X
 
-cpn3z8c.lbr: $(wildcard serial/cpnet3/*) z80ctrl/ndos3.com z80ctrl/cpm3/fatdrv.com
+cpn3z8c.lbr: Makefile serial/cpnet3 $(wildcard serial/cpnet3/*) z80ctrl/ndos3.com z80ctrl/cpm3/fatdrv.com
 	rm -f $@
 	$(ZXCC) NULU --O -cpn3z8c -\<30 --X
 	for f in `ls serial/cpnet3 | grep -v -E '^ndos3\.com$$'` ; \
