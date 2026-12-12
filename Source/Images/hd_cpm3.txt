@@ -79,7 +79,8 @@ Common/Test/*.* 2:
 #
 # Add CPNET client files
 #
-../CPNET/z80ctrl/cpm3/fatdrv.com 0:
+../CPNET/z80ctrl/ndos3.com 0:
+../CPNET/serial/cpnet3/network.com 0:
 ../CPNET/serial/cpnet3/rdate.com 0:
 ../../Binary/CPNET/cpn3*.lbr 4:
 ../../Binary/CPNET/ReadMe.txt 4:

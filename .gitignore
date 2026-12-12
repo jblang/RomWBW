@@ -217,8 +217,6 @@ Tools/python.new/
 # z80ctrl CP/NET requester and installed libraries
 Binary/CPNET/cpn*z8c.lbr
 Source/CPNET/cpn*z8c.lbr
-Source/CPNET/z80ctrl/cpm[23]/fatdrv.com
-Source/CPNET/z80ctrl/fatdrv.bin
 Source/CPNET/z80ctrl/ndos3.com
 Source/CPNET/z80ctrl/snios.prn
 Source/CPNET/z80ctrl/snios.rel

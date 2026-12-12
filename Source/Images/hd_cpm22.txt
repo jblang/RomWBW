@@ -60,7 +60,8 @@ Common/Test/*.* 2:
 #
 # Add CPNET client files
 #
-../CPNET/z80ctrl/cpm2/fatdrv.com 0:
+../CPNET/serial/cpnet12/cpnetldr.com 0:
+../CPNET/serial/cpnet12/network.com 0:
 ../CPNET/serial/cpnet12/rdate.com 0:
 ../CPNET/z80ctrl/snios.spr 0:
 ../CPNET/serial/cpnet12/ndos.spr 0:
