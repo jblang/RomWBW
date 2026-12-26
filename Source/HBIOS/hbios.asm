@@ -459,7 +459,7 @@ DESC	.DB	"Copyright (C) 2024, Wayne Warthen, GNU GPL v3", 0
 ; BEGIN z80ctrl: control interface revision 1
 #IFDEF Z80CTRL
 	.FILL	($FB - $),$FF
-	.DB	"Z8CI",1
+	.DB	"Z8CI",2
 #ENDIF
 ; END z80ctrl: control interface revision 1
 	.FILL	($100 - $),$FF		; PAD REMAINDER OF PAGE ZERO

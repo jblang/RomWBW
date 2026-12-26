@@ -146,13 +146,7 @@ SSER_INITDEV:
 ;
 ;
 SSER_QUERY:
-; BEGIN z80ctrl: optional runtime serial config variable
-#IFDEF SSERCFG_VAR
-	LD	DE,(SSERCFG_VAR)
-#ELSE
 	LD	DE,SSERCFG
-#ENDIF
-; END z80ctrl: optional runtime serial config variable
 	XOR	A
 	RET
 ;

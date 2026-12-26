@@ -68,7 +68,7 @@ ntwkin:
 	mvi	a,1
 	out	05h
 	in	05h
-	cpi	53
+	cpi	16
 	jnz	bad
 	in	06h
 	cpi	5ah
@@ -77,21 +77,11 @@ ntwkin:
 	cpi	38h
 	jnz	bad
 	in	06h
-	cpi	1
+	cpi	2
 	jnz	bad
 	in	06h
 	ani	4
 	jz	bad
-	mvi	a,50h
-	out	05h
-	mvi	a,0ffh
-	out	06h
-	in	06h
-	cpi	1
-	jnz	bad
-	in	06h
-	ora	a
-	jnz	bad
 	call	reset
 	rnz
 	mvi	a,0feh
@@ -578,17 +568,12 @@ ctrlio:
 	lda	selvalid
 	ani	4
 	jnz	croready
-	mvi	a,50h
+	mvi	a,53h
 	out	05h
-	mvi	a,28
-	out	06h
 	lda	rovec
 	out	06h
-	in	06h
-	mov	c,a
-	in	06h
-	ora	c
-	jnz	crofailed
+	mvi	a,1
+	out	06h
 	lda	selvalid
 	ori	4
 	sta	selvalid
@@ -620,6 +605,9 @@ croready:
 	jz	crword
 	cpi	105
 	jz	crclock
+	xra	a
+	out	06h
+	out	06h
 	jmp	crreply
 crsearch:
 	lhld	payptr
@@ -635,9 +623,13 @@ cruser:
 	inx	h
 	mov	a,m
 	out	06h
+	xra	a
+	out	06h
 	jmp	crreply
 crbyte:
 	call	argbyte
+	out	06h
+	xra	a
 	out	06h
 	jmp	crreply
 crclock:
@@ -669,15 +661,6 @@ crrecord:
 	in	06h
 crreason:
 	sta	reason
-	pop	b
-	ret
-crofailed:
-	mvi	a,0ffh
-	sta	status
-	mvi	a,1
-	sta	reason
-	xra	a
-	sta	rplycnt
 	pop	b
 	ret
 crreply:
