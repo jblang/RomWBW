@@ -138,7 +138,7 @@ sz180mon.bin:
 %.build.inc:
 	@printf "\n\n\n*** Processing %s ***\n\n\n" $(*F)
 	@echo $@ ; \
-	echo "; RomWBW Configured for $(*F) at $$(date +%Y-%m-%d)" >>$@ ; \
+	echo "; RomWBW Configured for $(*F) at $$(date +%Y-%m-%d)" >$@ ; \
 	echo ";" >>$@ ; \
 	echo "#DEFINE TIMESTAMP \"$$(date +%Y-%m-%d)\"" >>$@ ; \
 	echo "#DEFINE CONFIG \"$(*F)\"" >>$@ ; \
@@ -173,6 +173,14 @@ DUO_%.netboot.mod: netboot-duo.mod
 
 %.hbios_env.sh: %.hbios_env.com
 	@$(ZXCC) $< >$@
+
+# The RAM-only build inherits the shared z80ctrl SIMH configuration.
+.INTERMEDIATE: RCZ80_z80ctrl.build.inc RCZ80_z80ctrl_ram.build.inc
+RCZ80_z80ctrl_ram.build.inc: Config/RCZ80_z80ctrl_ram.asm
+RCZ80_z80ctrl.build.inc RCZ80_z80ctrl_ram.build.inc: Config/RCZ80_z80ctrl.asm
+Z8C_DRIVERS = z8cdsk.asm z8crtc.asm sser.asm z8ctmr.asm std.asm cfg_RCZ80.asm cfg_MASTER.asm
+RCZ80_z80ctrl.hbios_rom.bin RCZ80_z80ctrl_ram.hbios_rom.bin: $(Z8C_DRIVERS)
+RCZ80_z80ctrl.hbios_app.bin RCZ80_z80ctrl_ram.hbios_app.bin: $(Z8C_DRIVERS)
 
 %.hbios_rom.bin: hbios.asm %.build.inc %.hbios_env.sh $(FONTS)
 	@. ./$(*F).hbios_env.sh ; \

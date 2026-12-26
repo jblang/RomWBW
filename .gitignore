@@ -213,3 +213,12 @@ Tools/unix/zxcc/zxcc
 # hbconfig: private Python that Config.cmd downloads on Windows
 Tools/python/
 Tools/python.new/
+
+# z80ctrl CP/NET requester and installed libraries
+Binary/CPNET/cpn*z8c.lbr
+Source/CPNET/cpn*z8c.lbr
+Source/CPNET/z80ctrl/ndos3.com
+Source/CPNET/z80ctrl/snios.prn
+Source/CPNET/z80ctrl/snios.rel
+Source/CPNET/z80ctrl/snios.spr
+Source/CPNET/z80ctrl/snios.sym

@@ -456,6 +456,12 @@ NAME	.DB	"ROMWBW v", BIOSVER, ", ", CONFIG, ", ", TIMESTAMP, 0
 AUTH	.DB	"WBW",0
 DESC	.DB	"Copyright (C) 2024, Wayne Warthen, GNU GPL v3", 0
 ;
+; BEGIN z80ctrl: control interface revision 1
+#IFDEF Z80CTRL
+	.FILL	($FB - $),$FF
+	.DB	"Z8CI",1
+#ENDIF
+; END z80ctrl: control interface revision 1
 	.FILL	($100 - $),$FF		; PAD REMAINDER OF PAGE ZERO
 ;
 #ENDIF
@@ -819,6 +825,13 @@ HBX_ROM:
 MM_EZ512_BANK0TO7:
 	OR	$80			; HCS set bit 7 to keep RAM enabled
 	OUT	($0C),A			; HCS write to the bank control register
+	RET				; DONE
+#ENDIF
+;
+#IF (MEMMGR == MM_Z80CTRL)
+	AND	$0F			; ISOLATE 32K BANK NUMBER (0-15)
+	OR	$F0			; KEEP BANK 15 MAPPED IN UPPER 32K COMMON
+	OUT	($78),A			; WRITE Z80CTRL BANK REGISTER
 	RET				; DONE
 #ENDIF
 ;
@@ -1995,6 +2008,13 @@ RAMSEG	.EQU	((ROMSIZE + RAMSIZE) / 16) - 2 + (RAMBIAS * 2)
 	OUT	(MPGSEL_2),A
 	INC	A
 	OUT	(MPGSEL_3),A
+#ENDIF
+;
+#IF (MEMMGR == MM_Z80CTRL)
+  #IFDEF ROMBOOT
+	LD	A,$F0			; MAP BANK 0 LOW 32K, BANK 15 HIGH 32K COMMON
+	OUT	($78),A
+  #ENDIF
 #ENDIF
 ;
 ;--------------------------------------------------------------------------------------------------
@@ -3510,6 +3530,9 @@ HB_Z280BUS1:
 #ENDIF
 #IF (MEMMGR == MM_FPGA)
 	.TEXT	"FPGA$"
+#ENDIF
+#IF (MEMMGR == MM_Z80CTRL)
+	.TEXT	"Z80CTRL$"
 #ENDIF
 	CALL	PRTSTRD
 	.TEXT	" MMU$"
@@ -6384,6 +6407,7 @@ SYS_GETSWITCH3:
 	CP	'W'			; set NZ based on A = W
 	RET
 ;
+#IFNDEF Z8C_POLL_TIMER
 #IF ((CPUFAM == CPU_EZ80) & (EZ80TIMER == EZ80TMR_FIRM))
 ; IMPLEMENTED IN EZ80DRV.ASM
 ;
@@ -6424,6 +6448,7 @@ SYS_GETSECS:
 	LD	C,A
 	XOR	A
 	RET
+#ENDIF
 #ENDIF
 ;
 ; GET BOOT INFORMATION
@@ -6714,6 +6739,7 @@ SYS_SETBOOTINFO:
 	XOR	A
 	RET
 ;
+#IFNDEF Z8C_POLL_TIMER
 #IF ((CPUFAM == CPU_EZ80) & (EZ80TIMER == EZ80TMR_FIRM))
 ; IMPLEMENTED IN EZ80DRV.ASM
 ;
@@ -6747,6 +6773,7 @@ SYS_SETSECS:
 	HB_EI
 	XOR	A
 	RET
+#ENDIF
 #ENDIF
 ;
 ; SET SYSTEM CPU SPEED ATTRIBUTES
@@ -8508,6 +8535,7 @@ HB_MODSTART	.EQU	$
 ;  - DMA
 ;  - NABU
 ;  - EZ80TMR
+;  - Z8CTMR
 ;
 #IF (FPENABLE)
   #INCLUDE "fp.asm"
@@ -8555,6 +8583,10 @@ HB_MODSTART	.EQU	$
 ;
 #IF (CPUFAM == CPU_EZ80)
   #INCLUDE "ez80tmr.asm"
+#ENDIF
+;
+#IFDEF Z8C_POLL_TIMER
+  #INCLUDE "z8ctmr.asm"
 #ENDIF
 ;
 ;--------------------------------------------------------------------------------------------------
@@ -8739,6 +8771,12 @@ HB_MODSTART	.EQU	$
 #IF (SIMRTCENABLE)
   #INCLUDE "simrtc.asm"
 #ENDIF
+;
+; BEGIN z80ctrl: z80ctrl RTC driver
+#IFDEF Z8C_RTC
+  #INCLUDE "z8crtc.asm"
+#ENDIF
+; END z80ctrl: z80ctrl RTC driver
 ;
 #IF (DS7RTCENABLE)
   #INCLUDE "ds7rtc.asm"
@@ -8927,6 +8965,12 @@ HB_MODSTART	.EQU	$
 #IF (HDSKENABLE)
   #INCLUDE "hdsk.asm"
 #ENDIF
+;
+; BEGIN z80ctrl: native block disk driver
+#IFDEF Z8C_DSK
+  #INCLUDE "z8cdsk.asm"
+#ENDIF
+; END z80ctrl: native block disk driver
 ;
 #IF (I2CEEPROMENABLE)
   #INCLUDE "i2ceeprom.asm"

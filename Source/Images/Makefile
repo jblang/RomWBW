@@ -53,17 +53,26 @@ include $(TOOLS)/Makefile.inc
 
 DIFFPATH = $(DIFFTO)/Binary
 
-hd512_%.img: %.def
-	@echo "Generating hd512 disk image ""$@"" using $^"; \
-	files=`grep -vEh "^\s*\#" $^ | grep -vEh "^\s*$$" | tr -d '\r' | awk '{print "hd512_" $$0 ".img"}'`; \
-	echo "   " $${files}; \
-	cat $(HD512PREFIX) $${files} > $@
+# Rebuild each aggregate when one of its ordered slice images changes.
+define aggregate_dependencies
+$(1)_$(basename $(2)).img: $(2) $(3) $(addsuffix .img,$(addprefix $(1)_,$(shell grep -vE '^\s*(#|$$)' $(2) | tr -d '\r')))
+endef
 
-hd1k_%.img: %.def
-	@echo "Generating hd1k disk image ""$@"" using $^"; \
-	files=`grep -vEh "^\s*\#" $^ | grep -vEh "^\s*$$" | tr -d '\r' | awk '{print "hd1k_" $$0 ".img"}'`; \
-	echo "   " $${files}; \
-	cat $(HD1KPREFIX) $${files} > $@
+$(foreach def,$(wildcard *.def),$(eval $(call aggregate_dependencies,hd512,$(def),$(HD512PREFIX))))
+$(foreach def,$(wildcard *.def),$(eval $(call aggregate_dependencies,hd1k,$(def),$(HD1KPREFIX))))
+
+$(DSKIMGS):
+	@echo "Generating $@ using $<"
+	cat $(filter-out $<,$+) > $@
+
+# These slice recipes copy the CP/NET archives from Binary/CPNET.
+CPNETDIR = $(DEST)/CPNET
+CPNET12_ARCHIVES = $(CPNETDIR)/cpn12z8c.lbr $(wildcard $(CPNETDIR)/cpn12*.lbr)
+CPNET3_ARCHIVES = $(CPNETDIR)/cpn3z8c.lbr $(wildcard $(CPNETDIR)/cpn3*.lbr)
+
+hd512_cpm22.img hd1k_cpm22.img: $(CPNET12_ARCHIVES) hd_cpm22.txt
+hd512_cpm3.img hd1k_cpm3.img: hd_cpm3.txt
+hd512_cpm3.img hd1k_cpm3.img hd512_z3plus.img hd1k_z3plus.img: $(CPNET3_ARCHIVES)
 
 #
 # this somewhat impenetrable and fragile code is used to build each of the images
