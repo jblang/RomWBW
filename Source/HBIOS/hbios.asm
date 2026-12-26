@@ -456,6 +456,10 @@ NAME	.DB	"ROMWBW v", BIOSVER, ", ", CONFIG, ", ", TIMESTAMP, 0
 AUTH	.DB	"WBW",0
 DESC	.DB	"Copyright (C) 2024, Wayne Warthen, GNU GPL v3", 0
 ;
+#IFDEF Z80CTRL
+	.FILL	($FB - $),$FF
+	.DB	"Z8CI",1
+#ENDIF
 	.FILL	($100 - $),$FF		; PAD REMAINDER OF PAGE ZERO
 ;
 #ENDIF
@@ -819,6 +823,13 @@ HBX_ROM:
 MM_EZ512_BANK0TO7:
 	OR	$80			; HCS set bit 7 to keep RAM enabled
 	OUT	($0C),A			; HCS write to the bank control register
+	RET				; DONE
+#ENDIF
+;
+#IF (MEMMGR == MM_Z80CTRL)
+	AND	$0F			; ISOLATE 32K BANK NUMBER (0-15)
+	OR	$F0			; KEEP BANK 15 MAPPED IN UPPER 32K COMMON
+	OUT	($78),A			; WRITE Z80CTRL BANK REGISTER
 	RET				; DONE
 #ENDIF
 ;
@@ -1995,6 +2006,13 @@ RAMSEG	.EQU	((ROMSIZE + RAMSIZE) / 16) - 2 + (RAMBIAS * 2)
 	OUT	(MPGSEL_2),A
 	INC	A
 	OUT	(MPGSEL_3),A
+#ENDIF
+;
+#IF (MEMMGR == MM_Z80CTRL)
+  #IFDEF ROMBOOT
+	LD	A,$F0			; MAP BANK 0 LOW 32K, BANK 15 HIGH 32K COMMON
+	OUT	($78),A
+  #ENDIF
 #ENDIF
 ;
 ;--------------------------------------------------------------------------------------------------
@@ -3510,6 +3528,9 @@ HB_Z280BUS1:
 #ENDIF
 #IF (MEMMGR == MM_FPGA)
 	.TEXT	"FPGA$"
+#ENDIF
+#IF (MEMMGR == MM_Z80CTRL)
+	.TEXT	"Z80CTRL$"
 #ENDIF
 	CALL	PRTSTRD
 	.TEXT	" MMU$"
