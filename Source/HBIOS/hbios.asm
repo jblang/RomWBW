@@ -8764,6 +8764,12 @@ HB_MODSTART	.EQU	$
   #INCLUDE "simrtc.asm"
 #ENDIF
 ;
+; BEGIN z80ctrl: z80ctrl RTC driver
+#IFDEF Z8C_RTC
+  #INCLUDE "z8crtc.asm"
+#ENDIF
+; END z80ctrl: z80ctrl RTC driver
+;
 #IF (DS7RTCENABLE)
   #INCLUDE "ds7rtc.asm"
 #ENDIF

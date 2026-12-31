@@ -178,7 +178,7 @@ DUO_%.netboot.mod: netboot-duo.mod
 .INTERMEDIATE: RCZ80_z80ctrl.build.inc RCZ80_z80ctrl_ram.build.inc
 RCZ80_z80ctrl_ram.build.inc: Config/RCZ80_z80ctrl_ram.asm
 RCZ80_z80ctrl.build.inc RCZ80_z80ctrl_ram.build.inc: Config/RCZ80_z80ctrl.asm
-Z8C_DRIVERS = z8cdsk.asm sser.asm std.asm cfg_RCZ80.asm cfg_MASTER.asm
+Z8C_DRIVERS = z8cdsk.asm z8crtc.asm sser.asm std.asm cfg_RCZ80.asm cfg_MASTER.asm
 RCZ80_z80ctrl.hbios_rom.bin RCZ80_z80ctrl_ram.hbios_rom.bin: $(Z8C_DRIVERS)
 RCZ80_z80ctrl.hbios_app.bin RCZ80_z80ctrl_ram.hbios_app.bin: $(Z8C_DRIVERS)
 
