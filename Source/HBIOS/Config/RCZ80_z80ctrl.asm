@@ -4,6 +4,7 @@
 ;==================================================================================================
 ;
 #DEFINE PLATFORM_NAME	"z80ctrl", " [", CONFIG, "]"
+#DEFINE Z80CTRL			; PHYSICAL Z80CTRL PLATFORM
 #DEFINE AUTO_CMD	""
 #DEFINE DEFSERCFG	SER_115200_8N1 | SER_RTS
 ;

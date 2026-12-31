@@ -4,6 +4,7 @@
 ;==================================================================================================
 ;
 #DEFINE PLATFORM_NAME	"z80ctrl", " [", CONFIG, "]"
+#DEFINE Z80CTRL
 #INCLUDE "Config/SBC_simh_std.asm"
 ;
 CPUOSC		.SET	10000000	; MATCH DEFAULT REV 6 CPU CLOCK
