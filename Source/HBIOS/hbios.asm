@@ -8952,6 +8952,12 @@ HB_MODSTART	.EQU	$
   #INCLUDE "hdsk.asm"
 #ENDIF
 ;
+; BEGIN z80ctrl: native block disk driver
+#IFDEF Z8C_DSK
+  #INCLUDE "z8cdsk.asm"
+#ENDIF
+; END z80ctrl: native block disk driver
+;
 #IF (I2CEEPROMENABLE)
   #INCLUDE "i2ceeprom.asm"
 #ENDIF
