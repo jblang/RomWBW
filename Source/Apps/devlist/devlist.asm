@@ -381,12 +381,30 @@ prt_disk:
 	pop	bc			; restore HBIOS unit num (C)
 	ld	b,a			; attributes to B
 
+; BEGIN z80ctrl: preserve HDSK write protection for display
+	ld	a,d			; driver type
+	cp	DIODEV_HDSK
+	ld	a,0
+	jr	nz,prt_disk_mode
+	ld	a,h			; HDSK driver mode
+	and	2			; bit 1 = read-only
+prt_disk_mode:
+	push	af
+; END z80ctrl: preserve HDSK write protection for display
+
 	push	bc			; save attributes/HBIOS unit num
 	call	prt_disk_type		; print type field
 	pop	bc			; restore attributes/HBIOS unit num
 
 	call	prt_disk_config		; print config field
 
+; BEGIN z80ctrl: display HDSK write protection
+	pop	af
+	or	a
+	ret	z
+	call	prtstrd
+	.db	",R/O",0
+; END z80ctrl: display HDSK write protection
 	ret
 
 ;
