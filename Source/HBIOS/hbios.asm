@@ -6408,6 +6408,7 @@ SYS_GETSWITCH3:
 	CP	'W'			; set NZ based on A = W
 	RET
 ;
+#IFNDEF Z8C_POLL_TIMER
 #IF ((CPUFAM == CPU_EZ80) & (EZ80TIMER == EZ80TMR_FIRM))
 ; IMPLEMENTED IN EZ80DRV.ASM
 ;
@@ -6448,6 +6449,7 @@ SYS_GETSECS:
 	LD	C,A
 	XOR	A
 	RET
+#ENDIF
 #ENDIF
 ;
 ; GET BOOT INFORMATION
@@ -6738,6 +6740,7 @@ SYS_SETBOOTINFO:
 	XOR	A
 	RET
 ;
+#IFNDEF Z8C_POLL_TIMER
 #IF ((CPUFAM == CPU_EZ80) & (EZ80TIMER == EZ80TMR_FIRM))
 ; IMPLEMENTED IN EZ80DRV.ASM
 ;
@@ -6771,6 +6774,7 @@ SYS_SETSECS:
 	HB_EI
 	XOR	A
 	RET
+#ENDIF
 #ENDIF
 ;
 ; SET SYSTEM CPU SPEED ATTRIBUTES
@@ -8532,6 +8536,7 @@ HB_MODSTART	.EQU	$
 ;  - DMA
 ;  - NABU
 ;  - EZ80TMR
+;  - Z8CTMR
 ;
 #IF (FPENABLE)
   #INCLUDE "fp.asm"
@@ -8579,6 +8584,10 @@ HB_MODSTART	.EQU	$
 ;
 #IF (CPUFAM == CPU_EZ80)
   #INCLUDE "ez80tmr.asm"
+#ENDIF
+;
+#IFDEF Z8C_POLL_TIMER
+  #INCLUDE "z8ctmr.asm"
 #ENDIF
 ;
 ;--------------------------------------------------------------------------------------------------
